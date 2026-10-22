@@ -28,19 +28,6 @@ inputs:
     description: Optional URL to download and import via 'kam tmpl import'
     required: false
     default: ""
-  private-key:
-    description: Private key contents (PEM). If provided the action will import it into kam secrets. To require a key, set `require-private-key` to 'true'. Sensitive content is masked when used.
-    required: false
-    default: ""
-  require-private-key:
-    description: "Whether to fail the action if `private-key` is not provided (true/false). Default: 'false'."
-    required: false
-    default: "false"
-  warn-private-key:
-    description: "Whether to warn when `private-key` is not provided (true/false). Default: 'true'."
-    required: false
-    default: "true"
-
   install-commitizen:
     description: "Whether to attempt installing commitizen via `uv` (true/false). Default: 'true'."
     required: false
@@ -60,9 +47,6 @@ outputs:
   should-install:
     description: Whether the action decided to install kam (true/false)
     value: "${{ steps.check-kam.outputs.should_install }}"
-  key-imported:
-    description: "'true' if a private key was imported to the kam secret store"
-    value: "${{ steps.import-key.outputs.key_imported }}"
 runs:
   using: composite
   steps:
@@ -258,31 +242,12 @@ runs:
           }
         }
 
-    - name: Warn if KAM private key not set
-      if: ${{ inputs.warn-private-key == 'true' && inputs.private-key == '' }}
-      shell: bash
-      run: |
-        echo -e "\n\n\n\n\n"
-        echo "::warning::警告: KAM 私钥 (KAM_PRIVATE_KEY) 未设置。若您不需要签名，可忽略此警告。"
-        echo "::warning::Warning: KAM private key (KAM_PRIVATE_KEY) is not set. If you don't need signing, you can ignore this warning."
-        echo "::warning::请前往 developers.kernelsu.org 申请私钥。"
-        echo "::warning::Please visit developers.kernelsu.org to apply for a private key: https://developers.kernelsu.org"
-
-    - name: Fail if KAM private key required but not provided
-      if: ${{ inputs.require-private-key == 'true' && inputs.private-key == '' }}
-      shell: bash
-      run: |
-        echo "::error::KAM private key is required (require-private-key is 'true') but was not provided via the 'private-key' input."
-        echo "::error::Please pass the repository secret through the 'private-key' input, or disable 'require-private-key'."
-        exit 1
     - name: Preflight checks for required tools
       shell: bash
       run: |
         set -eu
         MISSING=""
-        # curl and openssl are used by several parts of this action
         if ! command -v curl >/dev/null 2>&1; then MISSING="$MISSING curl"; fi
-        if ! command -v openssl >/dev/null 2>&1; then MISSING="$MISSING openssl"; fi
 
         # If commitizen installation is enabled, ensure a python interpreter is available
         if [ "${{ inputs.install-commitizen }}" = "true" ]; then
@@ -492,45 +457,6 @@ runs:
           %USERPROFILE%/.cargo/bin/kam.exe
         key: ${{ steps.restore-kam-windows.outputs.cache-primary-key }}
 
-    - name: Import private key to keyring
-      id: import-key
-      if: ${{ inputs.private-key != '' }}
-      shell: bash
-      run: |
-        set -eu
-        # Ensure openssl is available (preflight should have checked already)
-        if ! command -v openssl >/dev/null 2>&1; then
-          echo "::error::openssl not found; cannot generate passphrase for imported key."
-          exit 1
-        fi
-
-        # Generate random passphrase
-        PASS=$(openssl rand -base64 32)
-
-        # Create a secure temporary file for the private key
-        PK_FILE=$(mktemp)
-        chmod 600 "$PK_FILE"
-        printf '%s' "${{ inputs.private-key }}" > "$PK_FILE"
-
-        # Mask sensitive values in the logs
-        echo "::add-mask::${{ inputs.private-key }}"
-        echo "::add-mask::$PASS"
-
-        # Import to kam keyring (encrypted)
-        # Using 'main' as the secret name, as commonly used by kam sign
-        if kam secret add main --file "$PK_FILE" --password "$PASS" --force-file; then
-          echo "key_imported=true" >> $GITHUB_OUTPUT
-        else
-          echo "::error::Failed to import private key into kam keyring."
-          rm -f "$PK_FILE"
-          exit 1
-        fi
-
-        # Cleanup raw key immediately
-        rm -f "$PK_FILE"
-
-        # Export passphrase for subsequent steps
-        echo "KAM_SIGN_PASSPHRASE=$PASS" >> $GITHUB_ENV
     - name: Download and import template
       if: ${{ inputs.template-url != '' }}
       shell: bash
