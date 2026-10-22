@@ -24,7 +24,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Setup kam
-        uses: MemDeco-WG/setup-kam@v3
+        uses: MemDeco-WG/setup-kam@2a0e9193a7e84dc7da78e99af586f8a4bb823bcb
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
       - run: kam --version
@@ -34,7 +34,7 @@ With template import and caching:
 
 ```yaml
 - name: Setup kam (with template)
-  uses: MemDeco-WG/setup-kam@v3
+  uses: MemDeco-WG/setup-kam@2a0e9193a7e84dc7da78e99af586f8a4bb823bcb
   with:
     github-token: ${{ secrets.GITHUB_TOKEN }}        # optional (recommended)
     enable-cache: 'true'                             # optional, default true
@@ -65,4 +65,4 @@ Notes
 - Rust stable is installed through `dtolnay/rust-toolchain`; `kam` itself is installed directly through Cargo rather than through the deprecated `actions-rs/cargo` action.
 - The action attempts to install `python-commitizen` and verifies it's callable (preferring `python -m commitizen` and falling back to `cz` if present). This behavior is controlled by `install-commitizen` and `require-commitizen` inputs; if verification fails and `require-commitizen` is `'true'`, the action will fail, otherwise it will continue with a warning.
 - The action performs preflight checks for required tools (e.g., `curl` and archive utilities if `template-url` points to an archive) and will fail early with guidance if they are missing.
-- Prefer `uses: MemDeco-WG/setup-kam@v3` (major alias) rather than pinning patch versions for stable behavior.
+- Pin `uses:` to a reviewed commit so workflow behavior stays reproducible.

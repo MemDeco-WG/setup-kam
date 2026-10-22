@@ -16,13 +16,13 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - uses: MemDeco-WG/setup-kam@v3
+      - uses: MemDeco-WG/setup-kam@2a0e9193a7e84dc7da78e99af586f8a4bb823bcb
       - run: kam --version
 ```
 
 带模板导入示例：
 ```yaml
-- uses: MemDeco-WG/setup-kam@v3
+- uses: MemDeco-WG/setup-kam@2a0e9193a7e84dc7da78e99af586f8a4bb823bcb
   with:
     github-token: ${{ secrets.GITHUB_TOKEN }}   # 可选
     enable-cache: 'true'                        # 可选（默认 true）
@@ -50,7 +50,7 @@ jobs:
 - `should-install`：如果 action 决定需要安装 kam 则为 `'true'`。
 
 说明：
-- 推荐在 `uses:` 中使用 `@v3`（major alias），避免固定到某个补丁版本。
+- 建议在 `uses:` 中固定经过检查的提交，以保持工作流行为可复现。
 - Action 会通过 `dtolnay/rust-toolchain` 安装 Rust stable，并直接执行 `cargo install` 安装 `kam`，不再依赖已过时的 `actions-rs/cargo`。
 - `kam-version` 可固定安装版本；留空时会优先从 crates.io 解析最新版本，失败后回退查询 GitHub Releases。
 - `template-url` 下载文件时必须保留扩展名，否则 `kam tmpl import` 可能无法正确识别并拒绝导入。
